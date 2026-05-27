@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CambiaMe · FIFA 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pitch: #0a2e1a;
+      --grass: #0d3d22;
+      --lime: #b5f033;
+      --gold: #f5c518;
+      --red: #e8392a;
+      --white: #f7f9f3;
+      --muted: #8aaa92;
+      --card: #0f3d20;
+      --border: #1e5c30;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--pitch);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(90deg, transparent 0px, transparent 59px, rgba(255,255,255,0.018) 59px, rgba(255,255,255,0.018) 60px),
+        repeating-linear-gradient(0deg, transparent 0px, transparent 59px, rgba(255,255,255,0.018) 59px, rgba(255,255,255,0.018) 60px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 28px 32px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.4rem;
+      color: var(--lime);
+      letter-spacing: 2px;
+      line-height: 1;
+    }
+
+    .logo-sub {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .badge {
+      background: var(--gold);
+      color: #111;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 4px;
+    }
+
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 32px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      padding: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      flex: 1;
+      min-width: 100px;
+      padding: 12px 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: var(--lime);
+      color: #0a2e1a;
+      font-weight: 600;
+    }
+
+    .tab:hover:not(.active) { color: var(--white); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .section-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.5rem;
+      letter-spacing: 2px;
+      color: var(--lime);
+      margin-bottom: 6px;
+    }
+
+    .section-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .sticker-input {
+      flex: 1;
+      min-width: 200px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      color: var(--white);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .sticker-input:focus { border-color: var(--lime); }
+    .sticker-input::placeholder { color: var(--muted); }
+
+    .btn {
+      padding: 12px 22px;
+      border: none;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+    .btn-lime { background: var(--lime); color: #0a2e1a; }
+    .btn-lime:hover:not(:disabled) { background: #caff3a; transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--white);
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--lime); color: var(--lime); }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-gold { background: var(--gold); color: #111; }
+
+    .sticker-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+      min-height: 48px;
+      padding: 12px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+    }
+
+    .sticker-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 12px;
+      border-radius: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+      animation: popIn 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    .sticker-tag.have {
+      background: rgba(181,240,51,0.18);
+      border: 1.5px solid var(--lime);
+      color: var(--lime);
+    }
+
+    .sticker-tag.need {
+      background: rgba(232,57,42,0.18);
+      border: 1.5px solid var(--red);
+      color: #ff7b6e;
+    }
+
+    .sticker-tag .remove { font-size: 0.9rem; opacity: 0.6; }
+    .sticker-tag:hover .remove { opacity: 1; }
+
+    .counters {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .counter-box {
+      flex: 1;
+      min-width: 120px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      text-align: center;
+    }
+
+    .counter-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.4rem;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .counter-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+    }
+
+    .share-card, .swap-box, .io-card, .scan-card, .progress-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .share-card h3, .swap-box h3, .io-card h3, .scan-card h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.2rem;
+      letter-spacing: 2px;
+      color: var(--lime);
+      margin-bottom: 12px;
+    }
+
+    .share-link-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .share-link {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--lime);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+
+    .qr-area {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .qr-instructions {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.7;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .qr-instructions b { color: var(--white); }
+
+    textarea.sticker-input {
+      width: 100%;
+      min-height: 80px;
+      resize: vertical;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+
+    .match-results { display: none; margin-top: 24px; }
+    .match-results.visible { display: block; }
+
+    .match-header {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.5rem;
+      letter-spacing: 2px;
+      color: var(--gold);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .match-score {
+      background: var(--gold);
+      color: #111;
+      font-size: 0.85rem;
+      padding: 3px 12px;
+      border-radius: 20px;
+    }
+
+    .match-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 600px) { .match-grid { grid-template-columns: 1fr; } }
+
+    .match-col {
+      background: rgba(0,0,0,0.2);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .match-col-title {
+      font-size: 0.7rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .match-stickers { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .match-sticker {
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .match-sticker.give {
+      background: rgba(181,240,51,0.2);
+      color: var(--lime);
+      border: 1px solid rgba(181,240,51,0.4);
+    }
+
+    .match-sticker.receive {
+      background: rgba(245,197,24,0.2);
+      color: var(--gold);
+      border: 1px solid rgba(245,197,24,0.4);
+    }
+
+    .no-match { color: var(--muted); font-size: 0.85rem; font-style: italic; }
+
+    .io-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 540px) { .io-grid { grid-template-columns: 1fr; } }
+
+    .io-card p { font-size: 0.82rem; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 0.85rem; }
+    .empty span { font-size: 2rem; display: block; margin-bottom: 10px; }
+
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--lime);
+      color: #0a2e1a;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 12px 24px;
+      border-radius: 30px;
+      z-index: 1000;
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      white-space: nowrap;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--lime);
+      color: var(--lime);
+      background: rgba(181,240,51,0.04);
+    }
+
+    .drop-zone span { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+    .drop-zone .formats {
+      font-size: 0.75rem;
+      margin-top: 8px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .progress-label b { color: var(--lime); font-size: 1rem; }
+
+    .progress-bar {
+      height: 8px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--lime), #8aff00);
+      border-radius: 4px;
+      transition: width 0.4s ease;
+    }
+
+    .scan-preview {
+      display: none;
+      margin-top: 16px;
+    }
+
+    .scan-preview.visible { display: block; }
+
+    .scan-stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .scan-stat {
+      flex: 1;
+      min-width: 100px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 8px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .scan-stat b {
+      display: block;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.8rem;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .scan-stat span { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+    .scan-lists {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+      max-height: 220px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 600px) { .scan-lists { grid-template-columns: 1fr; } }
+
+    .scan-list-box {
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-y: auto;
+      max-height: 200px;
+    }
+
+    .scan-list-box h4 {
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .scan-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      margin: 3px;
+      border-radius: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      background: rgba(181,240,51,0.15);
+      border: 1px solid rgba(181,240,51,0.35);
+      color: var(--lime);
+    }
+
+    .scan-chip.dup { background: rgba(245,197,24,0.15); border-color: rgba(245,197,24,0.4); color: var(--gold); }
+
+    .scan-chip .qty {
+      background: rgba(0,0,0,0.35);
+      padding: 1px 5px;
+      border-radius: 8px;
+      font-size: 0.65rem;
+    }
+
+    .scan-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .import-mode {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      padding: 8px 14px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      border-color: var(--lime);
+      color: var(--lime);
+      background: rgba(181,240,51,0.1);
+    }
+
+    .thumb-preview {
+      max-width: 100%;
+      max-height: 120px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+
+  #loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,46,26,0.92);
+      z-index: 2000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    #loading-overlay.visible { display: flex; }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--lime);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    #loading-text { color: var(--muted); font-size: 0.9rem; }
+    #loading-progress { color: var(--lime); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.7); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div>
+      <div class="logo-title">CambiaMe</div>
+      <div class="logo-sub">Intercambia tus cromos</div>
+    </div>
+  </div>
+  <div class="badge">FIFA 2026 ⚽</div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="mi-album">📒 Mi Álbum</button>
+    <button class="tab" data-tab="intercambiar">🔄 Intercambiar</button>
+    <button class="tab" data-tab="importar">📁 Importar</button>
+    <button class="tab" data-tab="escanear">📷 Escanear</button>
+  </div>
+
+  <!-- MI ÁLBUM -->
+  <div id="tab-mi-album" class="panel active">
+    <div class="progress-section">
+      <div class="progress-label">
+        <span>Progreso del álbum</span>
+        <b id="progress-text">0 / 670</b>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="counters">
+      <div class="counter-box">
+        <div class="counter-num" id="cnt-have" style="color:var(--lime)">0</div>
+        <div class="counter-label">Tengo / Repetidas</div>
+      </div>
+      <div class="counter-box">
+        <div class="counter-num" id="cnt-need" style="color:var(--red)">0</div>
+        <div class="counter-label">Me Faltan</div>
+      </div>
+      <div class="counter-box">
+        <div class="counter-num" id="cnt-unique" style="color:var(--gold)">0</div>
+        <div class="counter-label">Pegadas</div>
+      </div>
+    </div>
+
+    <div class="section-title">📌 Tengo (repetidas)</div>
+    <div class="section-sub">Cromos que te sobran. Ej: <code style="color:var(--lime)">12 45 COL-3 ARG-7</code></div>
+    <div class="input-group">
+      <input class="sticker-input" id="input-have" type="text" placeholder="Número(s) de cromo(s)..." />
+      <button class="btn btn-lime" id="btn-add-have">+ Agregar</button>
+    </div>
+    <div class="sticker-cloud" id="cloud-have"></div>
+
+    <div class="section-title" style="margin-top:20px">🎯 Me Faltan</div>
+    <div class="section-sub">Cromos que necesitas para completar el álbum.</div>
+    <div class="input-group">
+      <input class="sticker-input" id="input-need" type="text" placeholder="Número(s) de cromo(s)..." />
+      <button class="btn btn-red" id="btn-add-need">+ Agregar</button>
+    </div>
+    <div class="sticker-cloud" id="cloud-need"></div>
+
+    <div class="share-card" id="share-card" style="display:none">
+      <h3>🔗 Comparte tu lista</h3>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">Enlace o QR para intercambiar.</p>
+      <div class="share-link-box">
+        <div class="share-link" id="share-url">—</div>
+        <button class="btn btn-lime" id="btn-copy-link">Copiar</button>
+      </div>
+      <div class="qr-area">
+        <div id="qrcode"></div>
+        <div class="qr-instructions">
+          <b>¿Cómo intercambiar?</b><br>
+          1. Comparte el QR<br>
+          2. Tu amigo abre el enlace<br>
+          3. En <b>Intercambiar</b> pega su lista<br>
+          4. ¡Intercambio calculado!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERCAMBIAR -->
+  <div id="tab-intercambiar" class="panel">
+    <div class="section-title">🤝 Calcular Intercambio</div>
+    <div class="section-sub">Formato: <code style="color:var(--lime)">HAVE:12,45,78 NEED:3,9,100</code></div>
+
+    <div class="swap-box">
+      <h3>Lista del Amigo/a</h3>
+      <textarea class="sticker-input" id="friend-input" placeholder="Pega el código o enlace de CambiaMe..."></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-gold" id="btn-calc-match">⚡ Calcular Intercambio</button>
+        <button class="btn btn-outline" id="btn-clear-friend">Limpiar</button>
+      </div>
+    </div>
+
+    <div class="match-results" id="match-results">
+      <div class="match-header">
+        Resultado
+        <span class="match-score" id="match-score-badge">0 cromos</span>
+      </div>
+      <div class="match-grid">
+        <div class="match-col">
+          <div class="match-col-title">✅ Tú le das</div>
+          <div class="match-stickers" id="match-give"></div>
+        </div>
+        <div class="match-col">
+          <div class="match-col-title">🎁 Tú recibes</div>
+          <div class="match-stickers" id="match-receive"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORTAR -->
+  <div id="tab-importar" class="panel">
+    <div class="section-title">📁 Importar / Exportar</div>
+    <div class="section-sub">Texto, Excel o archivos guardados.</div>
+
+    <div class="io-grid">
+      <div class="io-card">
+        <h3>📤 Exportar</h3>
+        <p>Descarga tu lista como <code>.txt</code>.</p>
+        <button class="btn btn-lime" id="btn-export-txt">Descargar .txt</button>
+      </div>
+      <div class="io-card">
+        <h3>📋 Copiar Código</h3>
+        <p>Código para WhatsApp o Telegram.</p>
+        <button class="btn btn-outline" id="btn-copy-code">Copiar al portapapeles</button>
+      </div>
+    </div>
+
+    <div class="drop-zone" id="drop-zone-txt">
+      <span>📂</span>
+      Arrastra un archivo .txt o .csv aquí
+      <div class="formats">.txt · .csv</div>
+    </div>
+    <input type="file" id="file-input-txt" accept=".txt,.csv" hidden />
+
+    <div class="io-card">
+      <h3>⌨️ Importar desde texto</h3>
+      <p><code style="color:var(--lime)">HAVE:1,2,3 NEED:4,5,6</code></p>
+      <textarea class="sticker-input" id="import-text" placeholder="HAVE:12,45,78&#10;NEED:3,9,100" style="margin-bottom:12px"></textarea>
+      <button class="btn btn-lime" id="btn-import-text">Importar</button>
+    </div>
+  </div>
+
+  <!-- ESCANEAR (Excel + fotos) -->
+  <div id="tab-escanear" class="panel">
+    <div class="section-title">📷 Escanear Excel o capturas</div>
+    <div class="section-sub">
+      Sube una hoja de cálculo o una foto de tu lista. Detectamos números de cromos
+      (<code style="color:var(--lime)">12</code>, <code style="color:var(--lime)">COL-3</code>) y marcamos las <b>repetidas</b>.
+    </div>
+
+    <div class="scan-card">
+      <h3>Modo de importación</h3>
+      <div class="import-mode" id="import-mode">
+        <button class="mode-btn active" data-mode="repeats">Solo repetidas → Tengo</button>
+        <button class="mode-btn" data-mode="missing">Calcular faltantes → Me Faltan</button>
+        <button class="mode-btn" data-mode="both">Ambos</button>
+      </div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:16px;line-height:1.5">
+        <b>Repetidas:</b> si un número aparece 2+ veces en el archivo/foto, va a «Tengo».<br>
+        <b>Faltantes:</b> asume que el archivo lista lo que tienes; lo que no aparece (1–670) va a «Me Faltan».
+      </p>
+
+      <div class="drop-zone" id="drop-zone-scan">
+        <span>📊 📸</span>
+        Arrastra Excel, CSV o captura de pantalla
+        <div class="formats">.xlsx · .xls · .csv · .png · .jpg · .jpeg · .webp</div>
+      </div>
+      <input type="file" id="file-input-scan" accept=".xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,image/*" hidden />
+
+      <img id="thumb-preview" class="thumb-preview" alt="" style="display:none" />
+
+      <div class="scan-preview" id="scan-preview">
+        <div class="scan-stats">
+          <div class="scan-stat">
+            <b id="scan-total">0</b>
+            <span>Detectados</span>
+          </div>
+          <div class="scan-stat">
+            <b id="scan-dup-count" style="color:var(--lime)">0</b>
+            <span>Repetidas</span>
+          </div>
+          <div class="scan-stat">
+            <b id="scan-unique-count" style="color:var(--gold)">0</b>
+            <span>Únicas</span>
+          </div>
+        </div>
+        <div class="scan-lists">
+          <div class="scan-list-box">
+            <h4>🔁 Repetidas (×2 o más)</h4>
+            <div id="scan-dup-list"></div>
+          </div>
+          <div class="scan-list-box">
+            <h4>✓ Una sola vez</h4>
+            <div id="scan-unique-list"></div>
+          </div>
+        </div>
+        <div class="scan-actions">
+          <button class="btn btn-lime" id="btn-apply-scan">✓ Aplicar al álbum</button>
+          <button class="btn btn-outline" id="btn-clear-scan">Descartar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast">¡Listo!</div>
+
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div id="loading-text">Procesando...</div>
+  <div id="loading-progress"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script>
+const TOTAL_STICKERS = 670;
+const TEAM_CODE_RE = /\b([A-Z]{2,4}-\d{1,3})\b/gi;
+
+let state = { have: new Set(), need: new Set() };
+let scanResult = null;
+let importMode = 'repeats';
+
+// ── State persistence ──
+function loadState() {
+  try {
+    const saved = localStorage.getItem('cambiame_state');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state.have = new Set(parsed.have || []);
+      state.need = new Set(parsed.need || []);
+    }
+  } catch (e) {}
+}
+
+function saveState() {
+  localStorage.setItem('cambiame_state', JSON.stringify({
+    have: [...state.have],
+    need: [...state.need]
+  }));
+}
+
+// ── Sticker parsing ──
+function normalizeSticker(raw) {
+  const s = String(raw).trim().toUpperCase();
+  if (!s) return null;
+  if (/^[A-Z]{2,4}-\d{1,3}$/.test(s)) return s;
+  if (/^\d{1,3}$/.test(s)) {
+    const n = parseInt(s, 10);
+    if (n >= 1 && n <= TOTAL_STICKERS) return String(n);
+  }
+  return null;
+}
+
+function parseNumbers(raw) {
+  return raw.trim().split(/[\s,;|/]+/)
+    .map(s => normalizeSticker(s))
+    .filter(Boolean);
+}
+
+function extractStickersFromText(text) {
+  const found = [];
+  if (!text) return found;
+
+  let m;
+  const teamRe = new RegExp(TEAM_CODE_RE.source, 'gi');
+  while ((m = teamRe.exec(text)) !== null) {
+    const n = normalizeSticker(m[1]);
+    if (n) found.push(n);
+  }
+
+  const numRe = /\b(\d{1,3})\b/g;
+  while ((m = numRe.exec(text)) !== null) {
+    const n = normalizeSticker(m[1]);
+    if (n) found.push(n);
+  }
+
+  return found;
+}
+
+function analyzeStickerList(stickers) {
+  const counts = {};
+  for (const id of stickers) {
+    counts[id] = (counts[id] || 0) + 1;
+  }
+
+  const repeats = [];
+  const uniques = [];
+
+  for (const [id, count] of Object.entries(counts)) {
+    if (count >= 2) {
+      repeats.push({ id, count, extra: count - 1 });
+    } else {
+      uniques.push(id);
+    }
+  }
+
+  repeats.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  uniques.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  return { counts, repeats, uniques, total: stickers.length };
+}
+
+function computeMissing(ownedSet) {
+  const missing = [];
+  for (let i = 1; i <= TOTAL_STICKERS; i++) {
+    const id = String(i);
+    if (!ownedSet.has(id)) missing.push(id);
+  }
+  return missing;
+}
+
+// ── Tabs ──
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+// ── Add / remove ──
+function addStickers(type) {
+  const input = document.getElementById('input-' + type);
+  const nums = parseNumbers(input.value);
+  if (!nums.length) return;
+  nums.forEach(n => state[type].add(n));
+  input.value = '';
+  render();
+  saveState();
+  showToast(`${nums.length} cromo${nums.length > 1 ? 's' : ''} agregado${nums.length > 1 ? 's' : ''} ✓`);
+}
+
+function removeSticker(type, num) {
+  state[type].delete(num);
+  render();
+  saveState();
+}
+
+// ── Render ──
+function render() {
+  renderCloud('have');
+  renderCloud('need');
+  renderCounters();
+  renderShareCard();
+}
+
+function renderCloud(type) {
+  const cloud = document.getElementById('cloud-' + type);
+  const items = [...state[type]].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  if (!items.length) {
+    cloud.innerHTML = type === 'have'
+      ? '<div class="empty" style="padding:8px;text-align:left"><span style="font-size:1.2rem">✨</span> Tus cromos repetidos aparecerán aquí</div>'
+      : '<div class="empty" style="padding:8px;text-align:left"><span style="font-size:1.2rem">🕳️</span> Los cromos que necesitas aparecerán aquí</div>';
+    return;
+  }
+
+  cloud.innerHTML = items.map(n =>
+    `<span class="sticker-tag ${type}" data-type="${type}" data-num="${escapeAttr(n)}">
+      ${escapeHtml(n)} <span class="remove">✕</span>
+    </span>`
+  ).join('');
+
+  cloud.querySelectorAll('.sticker-tag').forEach(el => {
+    el.addEventListener('click', () => removeSticker(el.dataset.type, el.dataset.num));
+  });
+}
+
+function renderCounters() {
+  document.getElementById('cnt-have').textContent = state.have.size;
+  document.getElementById('cnt-need').textContent = state.need.size;
+  const collected = TOTAL_STICKERS - state.need.size;
+  document.getElementById('cnt-unique').textContent = Math.max(0, collected);
+  const pct = Math.min(100, Math.max(0, (collected / TOTAL_STICKERS) * 100));
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = Math.max(0, collected) + ' / ' + TOTAL_STICKERS;
+}
+
+function renderShareCard() {
+  const card = document.getElementById('share-card');
+  if (!state.have.size && !state.need.size) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  const code = buildCode();
+  const url = window.location.origin + window.location.pathname + '?data=' + encodeURIComponent(code);
+  document.getElementById('share-url').textContent = url;
+  const qrDiv = document.getElementById('qrcode');
+  qrDiv.innerHTML = '';
+  try {
+    new QRCode(qrDiv, { text: url, width: 120, height: 120, colorDark: '#0a2e1a', colorLight: '#b5f033' });
+  } catch (e) {}
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeAttr(s) {
+  return s.replace(/"/g, '&quot;');
+}
+
+// ── Code format ──
+function buildCode() {
+  const h = [...state.have].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(',');
+  const n = [...state.need].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(',');
+  return `HAVE:${h} NEED:${n}`;
+}
+
+function parseCode(code) {
+  const haveMatch = code.match(/HAVE:([^\n\r]+?)(?:\s+NEED:|$)/i);
+  const needMatch = code.match(/NEED:([^\n\r]+)/i);
+  const splitList = (s) => s.split(/[,;\s|/]+/).map(x => normalizeSticker(x)).filter(Boolean);
+
+  const have = haveMatch ? splitList(haveMatch[1]) : [];
+  const need = needMatch ? splitList(needMatch[1]) : [];
+  return { have, need };
+}
+
+// ── Swap ──
+function calcMatch() {
+  const raw = document.getElementById('friend-input').value.trim();
+  if (!raw) { showToast('Pega primero la lista del amigo/a 👆'); return; }
+
+  let code = raw;
+  const urlMatch = raw.match(/[?&]data=([^&\s]+)/);
+  if (urlMatch) code = decodeURIComponent(urlMatch[1]);
+
+  const friend = parseCode(code);
+  const iGive = friend.need.filter(n => state.have.has(n));
+  const iReceive = state.need.size ? friend.have.filter(n => state.need.has(n)) : [];
+  const total = iGive.length + iReceive.length;
+
+  document.getElementById('match-score-badge').textContent = total + ' cromo' + (total !== 1 ? 's' : '');
+
+  document.getElementById('match-give').innerHTML = iGive.length
+    ? iGive.map(n => `<span class="match-sticker give">${escapeHtml(n)}</span>`).join('')
+    : '<span class="no-match">Ninguno en común</span>';
+
+  document.getElementById('match-receive').innerHTML = iReceive.length
+    ? iReceive.map(n => `<span class="match-sticker receive">${escapeHtml(n)}</span>`).join('')
+    : '<span class="no-match">Ninguno en común</span>';
+
+  document.getElementById('match-results').classList.add('visible');
+}
+
+// ── Export / import text ──
+function exportTxt() {
+  const lines = [
+    '=== CambiaMe · FIFA World Cup 2026 ===',
+    '',
+    '-- TENGO (repetidas) --',
+    [...state.have].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ') || '(ninguna)',
+    '',
+    '-- ME FALTAN --',
+    [...state.need].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ') || '(ninguna)',
+    '',
+    '-- CÓDIGO DE INTERCAMBIO --',
+    buildCode()
+  ].join('\n');
+
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines], { type: 'text/plain' }));
+  a.download = 'mis_cromos_fifa2026.txt';
+  a.click();
+  showToast('¡Archivo descargado! 💾');
+}
+
+function importText(text) {
+  const parsed = parseCode(text);
+  const loose = extractStickersFromText(text);
+  if (!parsed.have.length && !parsed.need.length && loose.length) {
+    const analysis = analyzeStickerList(loose);
+    analysis.repeats.forEach(r => state.have.add(r.id));
+    return { have: analysis.repeats.length, need: 0, fromScan: true };
+  }
+  parsed.have.forEach(n => state.have.add(n));
+  parsed.need.forEach(n => state.need.add(n));
+  return { have: parsed.have.length, need: parsed.need.length, fromScan: false };
+}
+
+// ── File handling ──
+function showLoading(msg, progress) {
+  const el = document.getElementById('loading-overlay');
+  document.getElementById('loading-text').textContent = msg || 'Procesando...';
+  document.getElementById('loading-progress').textContent = progress || '';
+  el.classList.add('visible');
+}
+
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('visible');
+}
+
+function isImageFile(file) {
+  return /^image\//.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+}
+
+function isExcelFile(file) {
+  return /\.(xlsx|xls|csv)$/i.test(file.name);
+}
+
+async function processExcelFile(file) {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const parts = [];
+  wb.SheetNames.forEach(name => {
+    const sheet = wb.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    rows.forEach(row => {
+      if (Array.isArray(row)) {
+        row.forEach(cell => { if (cell !== '' && cell != null) parts.push(String(cell)); });
+      }
+    });
+  });
+  return extractStickersFromText(parts.join(' '));
+}
+
+async function processImageFile(file) {
+  showLoading('Leyendo imagen con OCR...', 'Puede tardar 10–30 s');
+  const { data } = await Tesseract.recognize(file, 'spa+eng', {
+    logger: m => {
+      if (m.status === 'recognizing text' && m.progress != null) {
+        document.getElementById('loading-progress').textContent =
+          Math.round(m.progress * 100) + '%';
+      }
+    }
+  });
+  return extractStickersFromText(data.text);
+}
+
+function showScanPreview(analysis, sourceLabel) {
+  scanResult = analysis;
+
+  document.getElementById('scan-total').textContent = analysis.total;
+  document.getElementById('scan-dup-count').textContent = analysis.repeats.length;
+  document.getElementById('scan-unique-count').textContent = analysis.uniques.length;
+
+  const dupList = document.getElementById('scan-dup-list');
+  dupList.innerHTML = analysis.repeats.length
+    ? analysis.repeats.map(r =>
+        `<span class="scan-chip dup">${escapeHtml(r.id)} <span class="qty">×${r.count}</span></span>`
+      ).join('')
+    : '<span style="color:var(--muted);font-size:0.8rem">Sin repetidas detectadas</span>';
+
+  const uniqueList = document.getElementById('scan-unique-list');
+  const show = analysis.uniques.slice(0, 80);
+  uniqueList.innerHTML = show.length
+    ? show.map(id => `<span class="scan-chip">${escapeHtml(id)}</span>`).join('') +
+      (analysis.uniques.length > 80 ? `<span style="color:var(--muted);font-size:0.75rem">+${analysis.uniques.length - 80} más</span>` : '')
+    : '<span style="color:var(--muted);font-size:0.8rem">—</span>';
+
+  document.getElementById('scan-preview').classList.add('visible');
+  showToast(`Análisis listo (${sourceLabel}) ✓`);
+}
+
+function applyScanResult() {
+  if (!scanResult) return;
+
+  const owned = new Set([...scanResult.uniques, ...scanResult.repeats.map(r => r.id)]);
+  let addedHave = 0;
+  let addedNeed = 0;
+
+  if (importMode === 'repeats' || importMode === 'both') {
+    scanResult.repeats.forEach(r => {
+      if (!state.have.has(r.id)) addedHave++;
+      state.have.add(r.id);
+    });
+  }
+
+  if (importMode === 'missing' || importMode === 'both') {
+    const missing = computeMissing(owned);
+    missing.forEach(id => {
+      if (!state.need.has(id)) addedNeed++;
+      state.need.add(id);
+    });
+  }
+
+  render();
+  saveState();
+  clearScanPreview(false);
+  switchTab('mi-album');
+  showToast(`+${addedHave} repetidas · +${addedNeed} faltantes ✓`);
+}
+
+function clearScanPreview(keepThumb) {
+  scanResult = null;
+  document.getElementById('scan-preview').classList.remove('visible');
+  if (!keepThumb) {
+    document.getElementById('thumb-preview').style.display = 'none';
+    document.getElementById('file-input-scan').value = '';
+  }
+}
+
+async function handleScanFile(file) {
+  if (!file) return;
+
+  const thumb = document.getElementById('thumb-preview');
+  if (isImageFile(file)) {
+    thumb.src = URL.createObjectURL(file);
+    thumb.style.display = 'block';
+  } else {
+    thumb.style.display = 'none';
+  }
+
+  showLoading('Analizando archivo...', file.name);
+
+  try {
+    let stickers = [];
+
+    if (isImageFile(file)) {
+      stickers = await processImageFile(file);
+    } else if (isExcelFile(file)) {
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        const text = await file.text();
+        stickers = extractStickersFromText(text);
+      } else {
+        stickers = await processExcelFile(file);
+      }
+    } else {
+      const text = await file.text();
+      stickers = extractStickersFromText(text);
+    }
+
+    hideLoading();
+
+    if (!stickers.length) {
+      showToast('No se detectaron números de cromos 😕');
+      return;
+    }
+
+    const analysis = analyzeStickerList(stickers);
+    const label = isImageFile(file) ? 'foto' : 'Excel';
+    showScanPreview(analysis, label);
+  } catch (err) {
+    hideLoading();
+    console.error(err);
+    showToast('Error al procesar el archivo');
+  }
+}
+
+function readTxtFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const result = importText(ev.target.result);
+    render();
+    saveState();
+    showToast(`Importados: ${result.have} tengo · ${result.need} faltan ✓`);
+    switchTab('mi-album');
+  };
+  reader.readAsText(file);
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function copyLink() {
+  const url = document.getElementById('share-url').textContent;
+  navigator.clipboard.writeText(url).then(() => showToast('¡Enlace copiado! 🔗'));
+}
+
+function copyCode() {
+  if (!state.have.size && !state.need.size) { showToast('Agrega cromos primero 👆'); return; }
+  navigator.clipboard.writeText(buildCode()).then(() => showToast('¡Código copiado! 📋'));
+}
+
+function checkURLParams() {
+  const data = new URLSearchParams(window.location.search).get('data');
+  if (data) {
+    document.getElementById('friend-input').value = decodeURIComponent(data);
+    switchTab('intercambiar');
+    showToast('Lista cargada — ¡calcula el intercambio! ⚡');
+  }
+}
+
+// ── Drop zones ──
+function setupDropZone(zoneId, inputId, onFile) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) onFile(file);
+  });
+
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    zone.classList.add('dragover');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) onFile(file);
+  });
+}
+
+// ── Event wiring ──
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => switchTab(t.dataset.tab));
+});
+
+document.getElementById('btn-add-have').addEventListener('click', () => addStickers('have'));
+document.getElementById('btn-add-need').addEventListener('click', () => addStickers('need'));
+document.getElementById('input-have').addEventListener('keydown', e => { if (e.key === 'Enter') addStickers('have'); });
+document.getElementById('input-need').addEventListener('keydown', e => { if (e.key === 'Enter') addStickers('need'); });
+
+document.getElementById('btn-calc-match').addEventListener('click', calcMatch);
+document.getElementById('btn-clear-friend').addEventListener('click', () => {
+  document.getElementById('friend-input').value = '';
+  document.getElementById('match-results').classList.remove('visible');
+});
+document.getElementById('btn-copy-link').addEventListener('click', copyLink);
+document.getElementById('btn-export-txt').addEventListener('click', exportTxt);
+document.getElementById('btn-copy-code').addEventListener('click', copyCode);
+
+document.getElementById('btn-import-text').addEventListener('click', () => {
+  const text = document.getElementById('import-text').value;
+  const r = importText(text);
+  render();
+  saveState();
+  showToast(`Importados: ${r.have} tengo · ${r.need} faltan ✓`);
+  switchTab('mi-album');
+});
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    importMode = btn.dataset.mode;
+  });
+});
+
+document.getElementById('btn-apply-scan').addEventListener('click', applyScanResult);
+document.getElementById('btn-clear-scan').addEventListener('click', () => clearScanPreview(false));
+
+setupDropZone('drop-zone-txt', 'file-input-txt', readTxtFile);
+setupDropZone('drop-zone-scan', 'file-input-scan', handleScanFile);
+
+loadState();
+render();
+checkURLParams();
+</script>
+</body>
+</html>
