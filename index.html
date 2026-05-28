@@ -555,6 +555,57 @@
       font-size: 0.65rem;
     }
 
+    .scan-chip .code-tag {
+      font-size: 0.65rem;
+      opacity: 0.75;
+      font-weight: 400;
+    }
+
+    .scan-chip .sticker-name {
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scan-dup-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+    }
+
+    .scan-dup-table th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 0.65rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .scan-dup-table td {
+      padding: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      vertical-align: middle;
+    }
+
+    .scan-dup-table tr:hover td { background: rgba(255,255,255,0.03); }
+
+    .scan-dup-table .dup-qty {
+      color: var(--gold);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.2rem;
+    }
+
+    #scan-ocr-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
     .scan-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
     .import-mode {
@@ -648,7 +699,7 @@
     <div class="progress-section">
       <div class="progress-label">
         <span>Progreso del álbum</span>
-        <b id="progress-text">0 / 670</b>
+        <b id="progress-text">0 / 980</b>
       </div>
       <div class="progress-bar">
         <div class="progress-fill" id="progress-fill" style="width:0%"></div>
@@ -775,8 +826,9 @@
   <div id="tab-escanear" class="panel">
     <div class="section-title">📷 Escanear Excel o capturas</div>
     <div class="section-sub">
-      Sube una hoja de cálculo o una foto de tu lista. Detectamos números de cromos
-      (<code style="color:var(--lime)">12</code>, <code style="color:var(--lime)">COL-3</code>) y marcamos las <b>repetidas</b>.
+      Funciona con <b>capturas de pantalla</b> de apps de cromos (rejilla azul + número amarillo),
+      listas en Excel, o fotos de texto. Detecta el código (<code style="color:var(--lime)">POR10</code>)
+      y cuántas copias tienes (badge amarillo).
     </div>
 
     <div class="scan-card">
@@ -787,8 +839,8 @@
         <button class="mode-btn" data-mode="both">Ambos</button>
       </div>
       <p style="font-size:0.82rem;color:var(--muted);margin-bottom:16px;line-height:1.5">
-        <b>Repetidas:</b> si un número aparece 2+ veces en el archivo/foto, va a «Tengo».<br>
-        <b>Faltantes:</b> asume que el archivo lista lo que tienes; lo que no aparece (1–670) va a «Me Faltan».
+        <b>Repetidas:</b> mismo cromo (por nombre o código) 2+ veces → «Tengo».<br>
+        <b>Faltantes:</b> compara con el álbum oficial (980 cromos); lo que no detectamos va a «Me Faltan».
       </p>
 
       <div class="drop-zone" id="drop-zone-scan">
@@ -815,9 +867,10 @@
             <span>Únicas</span>
           </div>
         </div>
+        <div id="scan-dup-table-wrap"></div>
         <div class="scan-lists">
           <div class="scan-list-box">
-            <h4>🔁 Repetidas (×2 o más)</h4>
+            <h4>🔁 Repetidas (nombre + veces)</h4>
             <div id="scan-dup-list"></div>
           </div>
           <div class="scan-list-box">
@@ -825,6 +878,7 @@
             <div id="scan-unique-list"></div>
           </div>
         </div>
+        <p id="scan-ocr-hint"></p>
         <div class="scan-actions">
           <button class="btn btn-lime" id="btn-apply-scan">✓ Aplicar al álbum</button>
           <button class="btn btn-outline" id="btn-clear-scan">Descartar</button>
@@ -847,8 +901,14 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
 <script>
-const TOTAL_STICKERS = 670;
+const TOTAL_STICKERS = 980;
 const TEAM_CODE_RE = /\b([A-Z]{2,4}-\d{1,3})\b/gi;
+const ALBUM_CODE_RE = /^([A-Z]{2,4}\d{1,2}|FWC\d+|00)$/i;
+
+let ALBUM = [];
+let BY_CODE = {};
+let NAME_BUCKETS = {};
+let albumReady = false;
 
 let state = { have: new Set(), need: new Set() };
 let scanResult = null;
@@ -873,14 +933,118 @@ function saveState() {
   }));
 }
 
+// ── Album database ──
+async function loadAlbum() {
+  try {
+    const res = await fetch('stickers.json');
+    if (res.ok) ALBUM = await res.json();
+  } catch (e) {
+    console.warn('No se pudo cargar stickers.json', e);
+  }
+  buildAlbumIndexes();
+  albumReady = true;
+}
+
+function buildAlbumIndexes() {
+  BY_CODE = {};
+  NAME_BUCKETS = {};
+  for (const s of ALBUM) {
+    BY_CODE[s.c] = s;
+    const norm = normalizeName(s.n);
+    const bucket = norm.slice(0, 4) || norm;
+    if (!NAME_BUCKETS[bucket]) NAME_BUCKETS[bucket] = [];
+    NAME_BUCKETS[bucket].push(s);
+  }
+}
+
+function normalizeName(str) {
+  return String(str)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stickerLabel(code, name) {
+  if (name && code) return `${name} (${code})`;
+  return name || code || '';
+}
+
+function getDisplayName(id) {
+  const fromAlbum = BY_CODE[id];
+  if (fromAlbum) return stickerLabel(fromAlbum.c, fromAlbum.n);
+  return id;
+}
+
+function tokenSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.88;
+  const ta = new Set(a.split(' ').filter(w => w.length > 2));
+  const tb = new Set(b.split(' ').filter(w => w.length > 2));
+  if (!ta.size || !tb.size) return 0;
+  let inter = 0;
+  ta.forEach(w => { if (tb.has(w)) inter++; });
+  return inter / Math.max(ta.size, tb.size);
+}
+
+function fuzzyMatchByName(text) {
+  const norm = normalizeName(text);
+  if (norm.length < 4) return null;
+
+  const buckets = new Set();
+  for (let i = 0; i <= norm.length - 3; i++) {
+    buckets.add(norm.slice(i, i + 4));
+  }
+
+  let best = null;
+  let bestScore = 0;
+
+  buckets.forEach(key => {
+    const candidates = NAME_BUCKETS[key] || [];
+    for (const s of candidates) {
+      const score = tokenSimilarity(norm, normalizeName(s.n));
+      if (score > bestScore) {
+        bestScore = score;
+        best = s;
+      }
+    }
+  });
+
+  return bestScore >= 0.55 ? best : null;
+}
+
+function fixOcrCode(raw) {
+  let c = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  c = c.replace(/^FWC([O0])(\d)$/, 'FWC$2');
+  c = c.replace(/([A-Z]{2,4})[Il|](\d{1,2})$/, '$1$2');
+  c = c.replace(/([A-Z]{2,4})([O0])(\d)$/, '$1$3');
+  if (c === '0' || c === '00') return '00';
+  if (/^FWC\d{1,2}$/.test(c)) return c;
+  const m = c.match(/^([A-Z]{2,4})(\d{1,2})$/);
+  if (m) return m[1] + m[2];
+  return null;
+}
+
+function resolveCode(code) {
+  if (!code) return null;
+  const fixed = fixOcrCode(code);
+  if (fixed && BY_CODE[fixed]) return fixed;
+  if (BY_CODE[code]) return code;
+  return fixed;
+}
+
 // ── Sticker parsing ──
 function normalizeSticker(raw) {
   const s = String(raw).trim().toUpperCase();
   if (!s) return null;
   if (/^[A-Z]{2,4}-\d{1,3}$/.test(s)) return s;
+  const albumCode = fixOcrCode(s.replace(/\s/g, ''));
+  if (albumCode && (BY_CODE[albumCode] || ALBUM_CODE_RE.test(albumCode))) return albumCode;
   if (/^\d{1,3}$/.test(s)) {
     const n = parseInt(s, 10);
-    if (n >= 1 && n <= TOTAL_STICKERS) return String(n);
+    if (n >= 1 && n <= 999) return String(n);
   }
   return null;
 }
@@ -891,56 +1055,495 @@ function parseNumbers(raw) {
     .filter(Boolean);
 }
 
-function extractStickersFromText(text) {
-  const found = [];
-  if (!text) return found;
+function parseLineToEntry(line) {
+  const cleaned = line.replace(/\s+FOIL\s*$/i, '').trim();
+  if (cleaned.length < 2) return null;
 
-  let m;
-  const teamRe = new RegExp(TEAM_CODE_RE.source, 'gi');
-  while ((m = teamRe.exec(text)) !== null) {
-    const n = normalizeSticker(m[1]);
-    if (n) found.push(n);
+  const codeFirst = cleaned.match(/^([A-Za-z]{2,4}[Il|1]?\d{1,2}|FWC\s?\d{1,2}|00)\s*[-–.:]?\s*(.+)$/i);
+  if (codeFirst) {
+    const code = resolveCode(codeFirst[1].replace(/\s/g, ''));
+    const rest = codeFirst[2].trim();
+    if (code && BY_CODE[code]) {
+      return { code, name: BY_CODE[code].n, label: stickerLabel(code, BY_CODE[code].n) };
+    }
+    const fuzzy = fuzzyMatchByName(rest);
+    if (fuzzy) return { code: fuzzy.c, name: fuzzy.n, label: stickerLabel(fuzzy.c, fuzzy.n) };
+    if (code) return { code, name: rest, label: stickerLabel(code, rest) };
   }
 
-  const numRe = /\b(\d{1,3})\b/g;
-  while ((m = numRe.exec(text)) !== null) {
-    const n = normalizeSticker(m[1]);
-    if (n) found.push(n);
+  const codeOnly = cleaned.match(/\b([A-Za-z]{2,4}\d{1,2}|FWC\d{1,2}|00)\b/i);
+  if (codeOnly) {
+    const code = resolveCode(codeOnly[1]);
+    if (code && BY_CODE[code]) {
+      return { code, name: BY_CODE[code].n, label: stickerLabel(code, BY_CODE[code].n) };
+    }
   }
 
-  return found;
+  const fuzzy = fuzzyMatchByName(cleaned);
+  if (fuzzy) return { code: fuzzy.c, name: fuzzy.n, label: stickerLabel(fuzzy.c, fuzzy.n) };
+
+  const legacy = normalizeSticker(cleaned);
+  if (legacy) return { code: legacy, name: legacy, label: legacy };
+
+  return null;
 }
 
-function analyzeStickerList(stickers) {
+function parseTextToEntries(text) {
+  const entries = [];
+  if (!text) return entries;
+
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.length < 2) continue;
+
+    const entry = parseLineToEntry(trimmed);
+    if (entry) {
+      entries.push(entry);
+      continue;
+    }
+
+    const codes = trimmed.match(/\b([A-Za-z]{2,4}\d{1,2}|FWC\d{1,2}|00)\b/gi) || [];
+    for (const raw of codes) {
+      const code = resolveCode(raw);
+      if (code && BY_CODE[code]) {
+        entries.push({
+          code,
+          name: BY_CODE[code].n,
+          label: stickerLabel(code, BY_CODE[code].n)
+        });
+      }
+    }
+
+    const teamRe = new RegExp(TEAM_CODE_RE.source, 'gi');
+    let m;
+    while ((m = teamRe.exec(trimmed)) !== null) {
+      const id = normalizeSticker(m[1]);
+      if (id) entries.push({ code: id, name: id, label: id });
+    }
+  }
+
+  return entries;
+}
+
+function mergeOcrTexts(textA, textB) {
+  const linesA = (textA || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 2);
+  const seen = new Set(linesA.map(l => normalizeName(l)));
+  const extra = (textB || '').split(/\r?\n/).map(l => l.trim()).filter(l => {
+    if (l.length < 3) return false;
+    const key = normalizeName(l);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...linesA, ...extra].join('\n');
+}
+
+function extractStickersFromText(text) {
+  return parseTextToEntries(text).map(e => e.code);
+}
+
+function analyzeEntries(entries) {
   const counts = {};
-  for (const id of stickers) {
-    counts[id] = (counts[id] || 0) + 1;
+  const meta = {};
+
+  for (const e of entries) {
+    const key = e.code || normalizeName(e.name);
+    if (!key) continue;
+    counts[key] = (counts[key] || 0) + 1;
+    if (!meta[key]) meta[key] = e;
   }
 
   const repeats = [];
   const uniques = [];
 
-  for (const [id, count] of Object.entries(counts)) {
-    if (count >= 2) {
-      repeats.push({ id, count, extra: count - 1 });
-    } else {
-      uniques.push(id);
-    }
+  for (const [key, count] of Object.entries(counts)) {
+    const m = meta[key];
+    const item = {
+      id: key,
+      code: m.code || key,
+      name: m.name || key,
+      label: m.label || stickerLabel(m.code, m.name),
+      count,
+      extra: count - 1
+    };
+    if (count >= 2) repeats.push(item);
+    else uniques.push(item);
   }
 
-  repeats.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-  uniques.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  repeats.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  uniques.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
 
-  return { counts, repeats, uniques, total: stickers.length };
+  return { counts, repeats, uniques, total: entries.length, meta };
+}
+
+function analyzeStickerList(stickers) {
+  const entries = stickers.map(id => ({
+    code: id,
+    name: BY_CODE[id]?.n || id,
+    label: getDisplayName(id)
+  }));
+  return analyzeEntries(entries);
 }
 
 function computeMissing(ownedSet) {
+  if (ALBUM.length) {
+    return ALBUM.map(s => s.c).filter(c => !ownedSet.has(c));
+  }
   const missing = [];
   for (let i = 1; i <= TOTAL_STICKERS; i++) {
     const id = String(i);
     if (!ownedSet.has(id)) missing.push(id);
   }
   return missing;
+}
+
+// ── Image OCR: tracker grid (screenshots) + text lists ──
+async function loadScaledCanvas(file) {
+  const bmp = await createImageBitmap(file);
+  const maxSide = 2400;
+  const scale = Math.max(1, Math.min(2.5, maxSide / Math.max(bmp.width, bmp.height)));
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, w, h);
+  return { canvas, ctx, w, h };
+}
+
+function ocrProgressLogger() {
+  return m => {
+    if (m.status === 'recognizing text' && m.progress != null) {
+      document.getElementById('loading-progress').textContent =
+        'OCR ' + Math.round(m.progress * 100) + '%';
+    }
+  };
+}
+
+function wordBBox(w) {
+  const b = w.bbox;
+  const x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+  return {
+    x0, y0, x1, y1,
+    cx: (x0 + x1) / 2,
+    cy: (y0 + y1) / 2,
+    w: x1 - x0,
+    h: y1 - y0
+  };
+}
+
+function tryParseCodeWord(text) {
+  const raw = String(text).trim().toUpperCase().replace(/\s/g, '');
+  if (!raw || raw.length < 2) return null;
+  const candidates = [raw];
+  candidates.push(raw.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S'));
+  candidates.push(raw.replace(/O/g, '0').replace(/I/g, '1'));
+  for (const c of candidates) {
+    const fixed = fixOcrCode(c);
+    if (fixed && (BY_CODE[fixed] || ALBUM_CODE_RE.test(fixed))) {
+      return resolveCode(fixed) || fixed;
+    }
+  }
+  return null;
+}
+
+function detectYellowBadges(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const points = [];
+  const step = Math.max(1, Math.floor(Math.min(w, h) / 400));
+
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      const i = (y * w + x) * 4;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r > 190 && g > 135 && b < 165 && r + g > b * 2 + 60) {
+        points.push({ x, y });
+      }
+    }
+  }
+
+  const cell = Math.max(18, Math.round(Math.min(w, h) / 28));
+  const buckets = new Map();
+  for (const p of points) {
+    const key = Math.floor(p.x / cell) + ',' + Math.floor(p.y / cell);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(p);
+  }
+
+  const badges = [];
+  for (const pts of buckets.values()) {
+    if (pts.length < 2) continue;
+    const x0 = Math.min(...pts.map(p => p.x));
+    const x1 = Math.max(...pts.map(p => p.x));
+    const y0 = Math.min(...pts.map(p => p.y));
+    const y1 = Math.max(...pts.map(p => p.y));
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw > cell * 2.2 || bh > cell * 2.2) continue;
+    if (bw < 4 || bh < 4) continue;
+    badges.push({ x0, y0, x1, y1, cx, cy, count: null });
+  }
+  return badges;
+}
+
+async function readBadgeDigit(ctx, badge) {
+  const pad = 6;
+  const x = Math.max(0, Math.floor(badge.x0 - pad));
+  const y = Math.max(0, Math.floor(badge.y0 - pad));
+  const bw = Math.max(12, Math.ceil(badge.x1 - badge.x0 + pad * 2));
+  const bh = Math.max(12, Math.ceil(badge.y1 - badge.y0 + pad * 2));
+  const crop = document.createElement('canvas');
+  crop.width = bw;
+  crop.height = bh;
+  const cctx = crop.getContext('2d');
+  cctx.drawImage(ctx.canvas, x, y, bw, bh, 0, 0, bw, bh);
+  const { data } = await Tesseract.recognize(crop, 'eng', {
+    tessedit_char_whitelist: '0123456789',
+    tessedit_pageseg_mode: '10',
+    logger: () => {}
+  });
+  const n = parseInt(String(data.text).replace(/\D/g, ''), 10);
+  return n >= 1 && n <= 99 ? n : null;
+}
+
+function assignDigitWordsToBadges(badges, digitWords) {
+  for (const badge of badges) {
+    let best = null, bestDist = Infinity;
+    for (const d of digitWords) {
+      if (d.x < badge.cx - 4) continue;
+      if (d.y > badge.cy + badge.h * 0.5) continue;
+      const dist = Math.hypot(d.x - badge.cx, d.y - badge.cy);
+      if (dist < bestDist && dist < Math.max(badge.w, badge.h) * 2.5) {
+        bestDist = dist;
+        best = d.n;
+      }
+    }
+    if (best) badge.count = best;
+  }
+}
+
+function matchBadgeToCode(codeBox, badges) {
+  let best = null, bestScore = Infinity;
+  for (const b of badges) {
+    if (b.cx < codeBox.cx - 4) continue;
+    if (b.cy > codeBox.y0 + codeBox.h * 0.75) continue;
+    const dist = Math.hypot(b.cx - codeBox.x1, b.cy - codeBox.y0);
+    const score = dist + (b.cy < codeBox.y0 ? -20 : 0);
+    if (score < bestScore && dist < Math.max(codeBox.w, codeBox.h) * 3.5) {
+      bestScore = score;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function entriesFromGridCards(cards) {
+  const entries = [];
+  for (const card of cards) {
+    const code = card.code;
+    const meta = BY_CODE[code];
+    const entry = {
+      code,
+      name: meta?.n || code,
+      label: stickerLabel(code, meta?.n || code)
+    };
+    const copies = Math.max(1, card.count || 1);
+    for (let i = 0; i < copies; i++) entries.push({ ...entry });
+  }
+  return entries;
+}
+
+async function recognizeTrackerGrid(canvas, ctx, w, h) {
+  showLoading('Detectando cromos en captura...', 'Leyendo rejilla');
+
+  const { data } = await Tesseract.recognize(canvas, 'eng', {
+    logger: ocrProgressLogger(),
+    tessedit_pageseg_mode: '11',
+    tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  });
+
+  const words = (data.words || []).filter(w => w.text && w.confidence > 20);
+  const codeBoxes = [];
+  let digitWords = [];
+  const seenKeys = new Set();
+
+  function addCodeBox(code, box) {
+    const key = code + '@' + Math.round(box.cx / 35) + '@' + Math.round(box.cy / 35);
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    codeBoxes.push({ code, ...box });
+  }
+
+  const sorted = [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
+
+  for (let i = 0; i < sorted.length; i++) {
+    const w = sorted[i];
+    const text = w.text.trim();
+    const code = tryParseCodeWord(text);
+    if (code) {
+      addCodeBox(code, wordBBox(w));
+      continue;
+    }
+
+    if (i + 1 < sorted.length) {
+      const nxt = sorted[i + 1];
+      if (Math.abs(nxt.bbox.y0 - w.bbox.y0) < 18 && nxt.bbox.x0 - w.bbox.x1 < 40) {
+        const merged = tryParseCodeWord(text + nxt.text);
+        if (merged) {
+          const b1 = wordBBox(w), b2 = wordBBox(nxt);
+          addCodeBox(merged, {
+            x0: b1.x0, y0: Math.min(b1.y0, b2.y0),
+            x1: b2.x1, y1: Math.max(b1.y1, b2.y1),
+            cx: (b1.cx + b2.cx) / 2, cy: (b1.cy + b2.cy) / 2,
+            w: b2.x1 - b1.x0, h: Math.max(b1.h, b2.h)
+          });
+          i++;
+          continue;
+        }
+      }
+    }
+
+    if (/^\d{1,2}$/.test(text)) {
+      const n = parseInt(text, 10);
+      if (n >= 1 && n <= 99) digitWords.push({ n, ...wordBBox(w) });
+    }
+  }
+
+  digitWords = digitWords.filter(d => {
+    return !codeBoxes.some(c => {
+      if (d.x < c.x0 - 8 || d.x > c.x1 + 20 || d.y < c.y0 - 8 || d.y > c.y1 + 8) return false;
+      const suffix = c.code.match(/(\d+)$/)?.[1];
+      return suffix && String(d.n) === suffix;
+    });
+  });
+
+  const fullText = (data.text || '').toUpperCase();
+  const globalCodes = [...new Set(fullText.match(/\b([A-Z]{2,4}\d{1,2}|FWC\d{1,2}|00)\b/g) || [])];
+  for (const raw of globalCodes) {
+    const code = tryParseCodeWord(raw);
+    if (code && !codeBoxes.some(b => b.code === code)) {
+      codeBoxes.push({
+        code, x0: 0, y0: 0, x1: 1, y1: 1, cx: 0, cy: 0, w: 1, h: 1, noBadge: true
+      });
+    }
+  }
+
+  const badges = detectYellowBadges(ctx, w, h);
+  assignDigitWordsToBadges(badges, digitWords);
+
+  showLoading('Leyendo cantidades...', badges.length + ' badges');
+  for (const badge of badges) {
+    if (badge.count == null) {
+      badge.count = await readBadgeDigit(ctx, badge);
+    }
+  }
+
+  const cards = [];
+  const usedBadges = new Set();
+
+  for (const codeBox of codeBoxes) {
+    let count = 1;
+    if (!codeBox.noBadge) {
+      const badge = matchBadgeToCode(codeBox, badges.filter(b => !usedBadges.has(b)));
+      if (badge) {
+        usedBadges.add(badge);
+        count = badge.count || 1;
+      } else {
+        const nearDigit = digitWords.find(d => {
+          return d.x > codeBox.cx && d.y <= codeBox.y0 + codeBox.h * 0.5 &&
+            Math.hypot(d.x - codeBox.x1, d.y - codeBox.y0) < codeBox.w * 2.5;
+        });
+        if (nearDigit) count = nearDigit.n;
+      }
+    }
+    cards.push({ code: codeBox.code, count });
+  }
+
+  return entriesFromGridCards(cards);
+}
+
+async function runLineOcr(canvas) {
+  const { data } = await Tesseract.recognize(canvas, 'spa+eng', {
+    logger: ocrProgressLogger(),
+    tessedit_pageseg_mode: '6'
+  });
+  return data.text || '';
+}
+
+async function processImageFile(file) {
+  const { canvas, ctx, w, h } = await loadScaledCanvas(file);
+
+  showLoading('Analizando captura...', '');
+  let entries = await recognizeTrackerGrid(canvas, ctx, w, h);
+
+  if (entries.length >= 1) {
+    return {
+      entries,
+      hint: 'Captura de app detectada: códigos + copias (badge amarillo). Revisa antes de aplicar.'
+    };
+  }
+
+  showLoading('Buscando lista en texto...', '');
+  const binCanvas = document.createElement('canvas');
+  binCanvas.width = w;
+  binCanvas.height = h;
+  const bctx = binCanvas.getContext('2d');
+  bctx.drawImage(canvas, 0, 0);
+  const img = bctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const bin = gray > 140 ? 255 : gray < 100 ? 0 : gray;
+    d[i] = d[i + 1] = d[i + 2] = bin;
+  }
+  bctx.putImageData(img, 0, 0);
+  const text = await runLineOcr(binCanvas);
+  entries = parseTextToEntries(text);
+
+  return {
+    entries,
+    hint: entries.length
+      ? 'Lista de texto detectada.'
+      : 'No se detectó nada. Usa captura de la app (rejilla) o Excel.'
+  };
+}
+
+function entriesFromExcel(rows) {
+  const entries = [];
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const cells = row.map(c => String(c ?? '').trim()).filter(Boolean);
+    if (!cells.length) continue;
+
+    if (cells.length >= 2) {
+      const joined = cells.join(' ');
+      const e = parseLineToEntry(joined);
+      if (e) { entries.push(e); continue; }
+      const code = resolveCode(cells[0]);
+      if (code && BY_CODE[code]) {
+        entries.push({
+          code,
+          name: BY_CODE[code].n,
+          label: stickerLabel(code, BY_CODE[code].n)
+        });
+        continue;
+      }
+      const fuzzy = fuzzyMatchByName(cells.slice(1).join(' '));
+      if (fuzzy) {
+        entries.push({ code: fuzzy.c, name: fuzzy.n, label: stickerLabel(fuzzy.c, fuzzy.n) });
+        continue;
+      }
+    }
+
+    for (const cell of cells) {
+      const e = parseLineToEntry(cell);
+      if (e) entries.push(e);
+    }
+  }
+  return entries;
 }
 
 // ── Tabs ──
@@ -989,11 +1592,13 @@ function renderCloud(type) {
     return;
   }
 
-  cloud.innerHTML = items.map(n =>
-    `<span class="sticker-tag ${type}" data-type="${type}" data-num="${escapeAttr(n)}">
-      ${escapeHtml(n)} <span class="remove">✕</span>
-    </span>`
-  ).join('');
+  cloud.innerHTML = items.map(n => {
+    const label = getDisplayName(n);
+    const short = label.length > 42 ? label.slice(0, 40) + '…' : label;
+    return `<span class="sticker-tag ${type}" data-type="${type}" data-num="${escapeAttr(n)}" title="${escapeAttr(label)}">
+      ${escapeHtml(short)} <span class="remove">✕</span>
+    </span>`;
+  }).join('');
 
   cloud.querySelectorAll('.sticker-tag').forEach(el => {
     el.addEventListener('click', () => removeSticker(el.dataset.type, el.dataset.num));
@@ -1103,10 +1708,10 @@ function exportTxt() {
 
 function importText(text) {
   const parsed = parseCode(text);
-  const loose = extractStickersFromText(text);
-  if (!parsed.have.length && !parsed.need.length && loose.length) {
-    const analysis = analyzeStickerList(loose);
-    analysis.repeats.forEach(r => state.have.add(r.id));
+  const entries = parseTextToEntries(text);
+  if (!parsed.have.length && !parsed.need.length && entries.length) {
+    const analysis = analyzeEntries(entries);
+    analysis.repeats.forEach(r => state.have.add(r.code || r.id));
     return { have: analysis.repeats.length, need: 0, fromScan: true };
   }
   parsed.have.forEach(n => state.have.add(n));
@@ -1137,68 +1742,88 @@ function isExcelFile(file) {
 async function processExcelFile(file) {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
-  const parts = [];
+  const allRows = [];
   wb.SheetNames.forEach(name => {
     const sheet = wb.Sheets[name];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-    rows.forEach(row => {
-      if (Array.isArray(row)) {
-        row.forEach(cell => { if (cell !== '' && cell != null) parts.push(String(cell)); });
-      }
-    });
+    allRows.push(...rows);
   });
-  return extractStickersFromText(parts.join(' '));
+  return entriesFromExcel(allRows);
 }
 
-async function processImageFile(file) {
-  showLoading('Leyendo imagen con OCR...', 'Puede tardar 10–30 s');
-  const { data } = await Tesseract.recognize(file, 'spa+eng', {
-    logger: m => {
-      if (m.status === 'recognizing text' && m.progress != null) {
-        document.getElementById('loading-progress').textContent =
-          Math.round(m.progress * 100) + '%';
-      }
-    }
-  });
-  return extractStickersFromText(data.text);
-}
-
-function showScanPreview(analysis, sourceLabel) {
+function showScanPreview(analysis, sourceLabel, ocrHint) {
   scanResult = analysis;
 
   document.getElementById('scan-total').textContent = analysis.total;
   document.getElementById('scan-dup-count').textContent = analysis.repeats.length;
   document.getElementById('scan-unique-count').textContent = analysis.uniques.length;
 
+  const tableWrap = document.getElementById('scan-dup-table-wrap');
+  if (analysis.repeats.length) {
+    tableWrap.innerHTML = `
+      <table class="scan-dup-table">
+        <thead><tr><th>Cromo</th><th>Código</th><th>Veces</th></tr></thead>
+        <tbody>
+          ${analysis.repeats.map(r => `
+            <tr>
+              <td>${escapeHtml(r.name)}</td>
+              <td><code>${escapeHtml(r.code)}</code></td>
+              <td class="dup-qty">×${r.count}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+  } else {
+    tableWrap.innerHTML = '';
+  }
+
   const dupList = document.getElementById('scan-dup-list');
   dupList.innerHTML = analysis.repeats.length
     ? analysis.repeats.map(r =>
-        `<span class="scan-chip dup">${escapeHtml(r.id)} <span class="qty">×${r.count}</span></span>`
+        `<span class="scan-chip dup" title="${escapeAttr(r.label)} — ${r.count} copias, ${r.extra} de más">
+          <span class="sticker-name">${escapeHtml(r.name)}</span>
+          <span class="code-tag">${escapeHtml(r.code)}</span>
+          <span class="qty">×${r.count}</span>
+        </span>`
       ).join('')
     : '<span style="color:var(--muted);font-size:0.8rem">Sin repetidas detectadas</span>';
 
   const uniqueList = document.getElementById('scan-unique-list');
-  const show = analysis.uniques.slice(0, 80);
+  const show = analysis.uniques.slice(0, 60);
   uniqueList.innerHTML = show.length
-    ? show.map(id => `<span class="scan-chip">${escapeHtml(id)}</span>`).join('') +
-      (analysis.uniques.length > 80 ? `<span style="color:var(--muted);font-size:0.75rem">+${analysis.uniques.length - 80} más</span>` : '')
+    ? show.map(u =>
+        `<span class="scan-chip" title="${escapeAttr(u.label)}">
+          <span class="sticker-name">${escapeHtml(u.name)}</span>
+          <span class="code-tag">${escapeHtml(u.code)}</span>
+        </span>`
+      ).join('') +
+      (analysis.uniques.length > 60
+        ? `<span style="color:var(--muted);font-size:0.75rem">+${analysis.uniques.length - 60} más</span>`
+        : '')
     : '<span style="color:var(--muted);font-size:0.8rem">—</span>';
 
+  const hint = document.getElementById('scan-ocr-hint');
+  hint.textContent = ocrHint || '';
+
   document.getElementById('scan-preview').classList.add('visible');
-  showToast(`Análisis listo (${sourceLabel}) ✓`);
+  showToast(`Análisis listo (${sourceLabel}) · ${analysis.repeats.length} repetidas ✓`);
 }
 
 function applyScanResult() {
   if (!scanResult) return;
 
-  const owned = new Set([...scanResult.uniques, ...scanResult.repeats.map(r => r.id)]);
+  const owned = new Set([
+    ...scanResult.uniques.map(u => u.code || u.id),
+    ...scanResult.repeats.map(r => r.code || r.id)
+  ]);
   let addedHave = 0;
   let addedNeed = 0;
 
   if (importMode === 'repeats' || importMode === 'both') {
     scanResult.repeats.forEach(r => {
-      if (!state.have.has(r.id)) addedHave++;
-      state.have.add(r.id);
+      const id = r.code || r.id;
+      if (!state.have.has(id)) addedHave++;
+      state.have.add(id);
     });
   }
 
@@ -1229,6 +1854,8 @@ function clearScanPreview(keepThumb) {
 async function handleScanFile(file) {
   if (!file) return;
 
+  if (!albumReady) await loadAlbum();
+
   const thumb = document.getElementById('thumb-preview');
   if (isImageFile(file)) {
     thumb.src = URL.createObjectURL(file);
@@ -1240,32 +1867,35 @@ async function handleScanFile(file) {
   showLoading('Analizando archivo...', file.name);
 
   try {
-    let stickers = [];
+    let entries = [];
+    let ocrHint = '';
 
     if (isImageFile(file)) {
-      stickers = await processImageFile(file);
+      const result = await processImageFile(file);
+      entries = result.entries;
+      ocrHint = result.hint;
     } else if (isExcelFile(file)) {
       if (file.name.toLowerCase().endsWith('.csv')) {
         const text = await file.text();
-        stickers = extractStickersFromText(text);
+        const rows = text.split(/\r?\n/).map(line => line.split(/[,;\t]/));
+        entries = entriesFromExcel(rows);
       } else {
-        stickers = await processExcelFile(file);
+        entries = await processExcelFile(file);
       }
     } else {
-      const text = await file.text();
-      stickers = extractStickersFromText(text);
+      entries = parseTextToEntries(await file.text());
     }
 
     hideLoading();
 
-    if (!stickers.length) {
-      showToast('No se detectaron números de cromos 😕');
+    if (!entries.length) {
+      showToast('No se detectaron cromos por nombre ni código 😕');
       return;
     }
 
-    const analysis = analyzeStickerList(stickers);
+    const analysis = analyzeEntries(entries);
     const label = isImageFile(file) ? 'foto' : 'Excel';
-    showScanPreview(analysis, label);
+    showScanPreview(analysis, label, ocrHint);
   } catch (err) {
     hideLoading();
     console.error(err);
@@ -1381,8 +2011,10 @@ setupDropZone('drop-zone-txt', 'file-input-txt', readTxtFile);
 setupDropZone('drop-zone-scan', 'file-input-scan', handleScanFile);
 
 loadState();
-render();
-checkURLParams();
+loadAlbum().then(() => {
+  render();
+  checkURLParams();
+});
 </script>
 </body>
 </html>
